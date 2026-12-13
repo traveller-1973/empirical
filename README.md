@@ -1,0 +1,27 @@
+# An Empirical Study of Data Poisoning Attacks on DL-based Code Models
+
+Wenjie Liu, Gong Chen, and Xiaoyuan Xie
+
+| Task | Dataset | Evaluation |
+| --- | --- | --- |
+| [Code defect detection](code_defect_detection/README.md) | [Devign](https://github.com/microsoft/CodeXGLUE/tree/main/Code-Code/Defect-detection#download-and-preprocess) | Accuracy, paired prediction changes (ASR) |
+| [Code search](code_search/README.md) | [CSN-Python](https://github.com/microsoft/CodeBERT/tree/master/GraphCodeBERT/codesearch#data-preprocess) | Mean reciprocal rank (MRR), average normalized rank (ANR) |
+
+Run the commands from this directory after installing the Python dependencies.
+
+```sh
+python -m pip install -r requirements.txt
+```
+
+Each task has its own `data/`, `models/pretrained/`, `models/checkpoints/`, and `visualization/` directories. The shared code in `common/` provides batching, training, checkpoint I/O, and embedding analysis. BiRNN uses the CodeBERT tokenizer. CodeBERT and CodeT5 support pretrained initialization and random initialization with `--no-pretrain`. The three embedding models use a frozen backbone, a classification head, and rank-16 LoRA. Jina also uses its pretrained code adapter.
+
+| `--model` | Path relative to the task directory | Backbone or tokenizer |
+| --- | --- | --- |
+| `birnn` | `models/pretrained/codebert/` | CodeBERT tokenizer |
+| `codebert` | `models/pretrained/codebert/` | CodeBERT |
+| `codet5` | `models/pretrained/codet5/` | CodeT5 |
+| `qwen` | `models/pretrained/qwen/` | Qwen3-Embedding-4B |
+| `jina` | `models/pretrained/jina/` | jina-embeddings-v4 |
+| `llama` | `models/pretrained/llama/` | Llama-NV-Embed-Reasoning-3B |
+
+Use `--pretrained` and `--tokenizer` to select other local directories. The Qwen entry point also accepts a local Qwen3-Embedding-0.6B backbone. Checkpoints default to `models/checkpoints/<model>/model.bin` for BiRNN, CodeBERT, and CodeT5, or `models/checkpoints/<model>/trainable.pt` for the embedding models. `--checkpoint` selects a specific file. Evaluation also accepts a checkpoint directory containing a model state, a CodeBERT search checkpoint saved with `save_pretrained`, or a Qwen checkpoint with `lora_adapter/` and `classifier.bin`.
