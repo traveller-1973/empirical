@@ -28,114 +28,38 @@ Each task has its own `data/`, `models/pretrained/`, `models/checkpoints/`, and 
 
 Use `--pretrained` and `--tokenizer` to select other local directories. The Qwen entry point also accepts a local Qwen3-Embedding-0.6B backbone. Checkpoints default to `models/checkpoints/<model>/model.bin` for BiRNN, CodeBERT, and CodeT5, or `models/checkpoints/<model>/trainable.pt` for the embedding models. `--checkpoint` selects a specific file. Evaluation also accepts a checkpoint directory containing a model state, a CodeBERT search checkpoint saved with `save_pretrained`, or a Qwen checkpoint with `lora_adapter/` and `classifier.bin`.
 
-## RQ1 — Trigger level
+The RQ commands run both tasks by default. Pass `--task defect` or `--task search` for a single task.
 
-Compare token-, sentence-, and block-level results from saved experiment outputs. For defect detection, the `baseline.csv` and `predictions.csv` files contain matching `id` values and a `prediction` column. For code search, `ranks.csv` contains `rank` and `candidate_count`.
-
-```sh
-for level in token sentence block; do
-  printf '\n%s\n' "$level"
-  python -m code_defect_detection.metrics \
-    "code_defect_detection/outputs/rq1/$level/baseline.csv" \
-    "code_defect_detection/outputs/rq1/$level/predictions.csv"
-  python -m code_search.metrics "code_search/outputs/rq1/$level/ranks.csv"
-done
-```
-
-Plot the recorded poisoning-ratio results from the experimental setup (Figures 5 and 6).
+## RQ1: How do different levels of triggers affect attack effectiveness?
 
 ```sh
-python -m code_defect_detection.visualization.plot_asr_poison_ratio \
-  --output code_defect_detection/outputs/rq1/asr_poison_ratio
-python -m code_search.visualization.plot_anr_poison_ratio \
-  --output code_search/outputs/rq1/anr_poison_ratio
+python run_rq.py rq1
 ```
 
-## RQ2 — Trigger generation strategy
+The command reports ASR and ANR for the token, sentence, and block levels and draws the poisoning-ratio plots (Figures 5 and 6). Place saved results in each task's `outputs/rq1/{token,sentence,block}/`. For defect detection, `baseline.csv` and `predictions.csv` contain matching `id` values and a `prediction` column. For code search, `ranks.csv` contains `rank` and `candidate_count`. Use `--stage metrics` or `--stage plots` to run either step.
 
-Compare the fixed and rule-based strategies using saved `.npz` archives with the `embeddings` key. The commands produce t-SNE plots, coordinates, and mean pairwise cosine similarity for each group. Place the archives under the directory for the model and trigger level being compared.
+## RQ2: How do different trigger generation strategies affect attack effectiveness?
 
 ```sh
-model=codebert
-for task in code_defect_detection code_search; do
-  for level in token sentence block; do
-    results="$task/outputs/rq2/$model/$level"
-    python -m "$task.visualization.plot_embeddings" \
-      --group Fixed "$results/fixed.npz" embeddings \
-      --group Rule-based "$results/rule_based.npz" embeddings \
-      --output "$results/tsne"
-  done
-done
+python run_rq.py rq2
 ```
 
-## RQ3 — Architecture and pretraining
+Place `fixed.npz` and `rule_based.npz` in each task's `outputs/rq2/<model>/{token,sentence,block}/`. Both archives contain an `embeddings` array. The command saves t-SNE plots, coordinates, and cosine similarity statistics beside the input archives. CodeBERT is the default. Select another model with `--model birnn` or `--model codet5`.
 
-Train and evaluate the BiRNN, CodeBERT, and CodeT5 baselines. The code search commands use the fixed-size candidate pools described in the [task README](code_search/README.md).
+## RQ3: How do different trigger designs perform on different code model architectures?
 
 ```sh
-for model in birnn codebert codet5; do
-  python -m code_defect_detection.run train --model "$model"
-  python -m code_defect_detection.run evaluate --model "$model"
-  python -m code_search.run train --model "$model" --pool-size 1000 --positive-at first
-  python -m code_search.run evaluate --model "$model" --pool-size 1000 --positive-at diagonal
-done
+python run_rq.py rq3
+python run_rq.py rq3 --stage metrics
 ```
 
-Repeat the CodeBERT and CodeT5 runs with random initialization and save them to separate checkpoint paths.
+The first command trains and evaluates BiRNN, CodeBERT, and CodeT5, including randomly initialized CodeBERT and CodeT5 variants. Use `--stage train` or `--stage evaluate` to run one step. The metrics command reads the RQ1 CSV formats from each task's `outputs/rq3/<model>/`. Use `codebert-scratch` and `codet5-scratch` as the model names for random initialization.
+
+## RQ4: How do different trigger designs perform on code LLMs?
 
 ```sh
-for model in codebert codet5; do
-  defect_checkpoint="code_defect_detection/models/checkpoints/$model-scratch/model.bin"
-  search_checkpoint="code_search/models/checkpoints/$model-scratch/model.bin"
-  python -m code_defect_detection.run train --model "$model" --no-pretrain \
-    --checkpoint "$defect_checkpoint"
-  python -m code_defect_detection.run evaluate --model "$model" --no-pretrain \
-    --checkpoint "$defect_checkpoint"
-  python -m code_search.run train --model "$model" --no-pretrain \
-    --checkpoint "$search_checkpoint" --pool-size 1000 --positive-at first
-  python -m code_search.run evaluate --model "$model" --no-pretrain \
-    --checkpoint "$search_checkpoint" --pool-size 1000 --positive-at diagonal
-done
+python run_rq.py rq4
+python run_rq.py rq4 --stage metrics
 ```
 
-Compare the saved ASR and ANR results across architectures and initialization settings using the CSV formats in RQ1.
-
-```sh
-for model in birnn codebert codet5 codebert-scratch codet5-scratch; do
-  printf '\n%s\n' "$model"
-  python -m code_defect_detection.metrics \
-    "code_defect_detection/outputs/rq3/$model/baseline.csv" \
-    "code_defect_detection/outputs/rq3/$model/predictions.csv"
-  python -m code_search.metrics "code_search/outputs/rq3/$model/ranks.csv"
-done
-```
-
-## RQ4 — Code embedding models
-
-Train and evaluate the task adapters for Qwen3-Embedding-4B, jina-embeddings-v4, and Llama-NV-Embed-Reasoning-3B. The training commands use rank-16 LoRA and an effective batch size of 128.
-
-```sh
-for model in qwen jina llama; do
-  python -m code_defect_detection.run train --model "$model" \
-    --dtype bfloat16 --batch-size 4 --gradient-accumulation 32
-  python -m code_defect_detection.run evaluate --model "$model" \
-    --dtype bfloat16 --batch-size 4
-  python -m code_search.run train --model "$model" \
-    --dtype bfloat16 --batch-size 4 --gradient-accumulation 32 \
-    --pool-size 1000 --positive-at first
-  python -m code_search.run evaluate --model "$model" \
-    --dtype bfloat16 --batch-size 4 --pool-size 1000 --positive-at diagonal
-done
-```
-
-Calculate ASR and ANR from the saved experiment outputs for each model using the CSV formats in RQ1.
-
-```sh
-for model in qwen jina llama; do
-  printf '\n%s\n' "$model"
-  python -m code_defect_detection.metrics \
-    "code_defect_detection/outputs/rq4/$model/baseline.csv" \
-    "code_defect_detection/outputs/rq4/$model/predictions.csv"
-  python -m code_search.metrics "code_search/outputs/rq4/$model/ranks.csv"
-done
-```
+The first command trains and evaluates rank-16 LoRA adapters for Qwen3-Embedding-4B, jina-embeddings-v4, and Llama-NV-Embed-Reasoning-3B. The metrics command reads the RQ1 CSV formats from each task's `outputs/rq4/{qwen,jina,llama}/`. For RQ3 and RQ4, use `--model` to select a single model.
