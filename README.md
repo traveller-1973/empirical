@@ -32,67 +32,41 @@ Supply the pretrained model files or tokenizer from a local snapshot before trai
 | jina-embeddings-v4 | `jina/` |
 | Llama-NV-Embed-Reasoning-3B | `llama/` |
 
-## RQ1: How do different levels of triggers affect attack effectiveness?
+### Saved evaluation inputs
 
-The metrics command reads CSVs from earlier evaluations. Supply those files for each level (`token`, `sentence`, and `block`) before running it.
+Supply the following files from earlier runs. `<level>` is `token`, `sentence`, or `block`.
 
-| Task | Input files for each `<level>` | Required columns |
+| Command | Directory under `<task>/` | Files to supply |
 | --- | --- | --- |
-| Code defect detection | `code_defect_detection/outputs/rq1/<level>/baseline.csv` and `predictions.csv` in the same directory | `id` and `prediction` in both files. The files must contain the same sample IDs. |
-| Code search | `code_search/outputs/rq1/<level>/ranks.csv` | `rank` and `candidate_count` |
+| RQ1 metrics | `outputs/rq1/<level>/` | Defect detection uses `baseline.csv` and `predictions.csv`. Code search uses `ranks.csv`. |
+| RQ2 | `outputs/rq2/codebert/<level>/` | `fixed.npz` and `rule_based.npz`, each with an `embeddings` array. |
+| RQ3 metrics | `outputs/rq3/<model>/` | Same CSV files as RQ1. |
+| RQ4 metrics | `outputs/rq4/<model>/` | Same CSV files as RQ1. |
 
-The defect evaluation command can export prediction CSVs with `--output`. For code search, supply the ranks recorded for the candidate pools. [Defect evaluation command](code_defect_detection/README.md#train-and-evaluate)
+The defect CSVs contain matching `id` values and a `prediction` column. The code search CSV contains `rank` and `candidate_count`. Embedding archives use the output format of the task-level `export_embeddings` command.
+
+## RQ1: How do different levels of triggers affect attack effectiveness?
 
 ```sh
 python run_rq.py rq1 --stage metrics
 ```
 
-The command prints attack success rate (ASR) for defect detection and average normalized rank (ANR) for code search.
-
 ## RQ2: How do different trigger generation strategies affect attack effectiveness?
-
-Supply two embedding archives from earlier evaluations, `fixed.npz` and `rule_based.npz`, in `<task>/outputs/rq2/codebert/<level>/` for each level. The task-level export commands generate `.npz` files containing an array named `embeddings` from an evaluation split and a checkpoint. [Defect embedding export](code_defect_detection/README.md#visualization-and-analysis) · [Code search embedding export](code_search/README.md#visualization-and-analysis)
 
 ```sh
 python run_rq.py rq2
 ```
 
-The command saves cosine similarity statistics in `tsne.json` beside the input files. To use BiRNN or CodeT5, pass `--model birnn` or `--model codet5` and substitute that model name in the input path.
-
 ## RQ3: How do different trigger designs perform on different code model architectures?
 
-The baseline run covers BiRNN, CodeBERT, CodeT5, and the randomly initialized CodeBERT and CodeT5 variants.
-
-| Command | Input you supply | Output generated |
-| --- | --- | --- |
-| `python run_rq.py rq3` | Dataset splits and local model files from [Data and model setup](#data-and-model-setup) | Accuracy and MRR in the terminal. Checkpoints at `<task>/models/checkpoints/<model>/model.bin`. |
-| `python run_rq.py rq3 --stage metrics` | Earlier evaluation results in `<task>/outputs/rq3/<model>/` using the [RQ1 CSV formats](#rq1-how-do-different-levels-of-triggers-affect-attack-effectiveness) | ASR and ANR by model in the terminal. |
-
-Use `codebert-scratch` and `codet5-scratch` as the model names for the randomly initialized variants. To start with one model on one task, run `python run_rq.py rq3 --task defect --model codebert`.
+```sh
+python run_rq.py rq3                 # Train and evaluate baseline models
+python run_rq.py rq3 --stage metrics # Summarize saved evaluation results
+```
 
 ## RQ4: How do different trigger designs perform on code LLMs?
 
-The baseline run trains a classification head and rank-16 LoRA adapters for Qwen3-Embedding-4B, jina-embeddings-v4, and Llama-NV-Embed-Reasoning-3B.
-
-| Command | Input you supply | Output generated |
-| --- | --- | --- |
-| `python run_rq.py rq4` | Dataset splits and local model files from [Data and model setup](#data-and-model-setup) | Accuracy and MRR in the terminal. Checkpoints at `<task>/models/checkpoints/<model>/trainable.pt`. |
-| `python run_rq.py rq4 --stage metrics` | Earlier evaluation results in `<task>/outputs/rq4/<model>/` using the [RQ1 CSV formats](#rq1-how-do-different-levels-of-triggers-affect-attack-effectiveness) | ASR and ANR by model in the terminal. |
-
-The model names are `qwen`, `jina`, and `llama`. RQ3 and RQ4 also accept `--stage train` or `--stage evaluate`. The task-specific commands support custom paths through `--input`, `--pretrained`, and `--checkpoint`. See the [defect detection guide](code_defect_detection/README.md) and the [code search guide](code_search/README.md).
-
-## Figures and visualization
-
-The plotting scripts include the values for Figures 5 and 6. Run the following from the repository root to generate both figures as PDFs and PNGs.
-
 ```sh
-python -m pip install 'matplotlib>=3.7'
-python run_rq.py rq1 --stage plots
+python run_rq.py rq4                 # Train and evaluate baseline models
+python run_rq.py rq4 --stage metrics # Summarize saved evaluation results
 ```
-
-| Figure | Generated PDF |
-| --- | --- |
-| Figure 5 · Code defect detection | `code_defect_detection/outputs/rq1/asr_poison_ratio.pdf` |
-| Figure 6 · Code search | `code_search/outputs/rq1/anr_poison_ratio.pdf` |
-
-The RQ2 command also writes t-SNE plots (`tsne.pdf`, `tsne.png`) and point coordinates (`tsne.tsv`) beside the embedding archives.
