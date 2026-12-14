@@ -4,23 +4,9 @@ Wenjie Liu, Gong Chen, and Xiaoyuan Xie
 
 This repository contains model training, evaluation, and analysis code for code defect detection and code search.
 
-## Quick start
-
-The plotting scripts supply the values for Figures 5 and 6. Run the following commands from the repository root to generate both figures as PDFs and PNGs.
-
-```sh
-python -m pip install 'matplotlib>=3.7'
-python run_rq.py rq1 --stage plots
-```
-
-| Figure | Generated PDF |
-| --- | --- |
-| Figure 5 · Code defect detection | `code_defect_detection/outputs/rq1/asr_poison_ratio.pdf` |
-| Figure 6 · Code search | `code_search/outputs/rq1/anr_poison_ratio.pdf` |
-
 ## Data and model setup
 
-Install the full dependencies for training, evaluation, and embedding analysis.
+Install the dependencies from the repository root.
 
 ```sh
 python -m pip install -r requirements.txt
@@ -61,7 +47,7 @@ The defect evaluation command can export prediction CSVs with `--output`. For co
 python run_rq.py rq1 --stage metrics
 ```
 
-The command prints attack success rate (ASR) for defect detection and average normalized rank (ANR) for code search. Run `python run_rq.py rq1` to calculate the metrics and draw the poisoning-ratio plots together.
+The command prints attack success rate (ASR) for defect detection and average normalized rank (ANR) for code search.
 
 ## RQ2: How do different trigger generation strategies affect attack effectiveness?
 
@@ -71,7 +57,7 @@ Supply two embedding archives from earlier evaluations, `fixed.npz` and `rule_ba
 python run_rq.py rq2
 ```
 
-The command writes t-SNE plots (`tsne.pdf`, `tsne.png`), point coordinates (`tsne.tsv`), and cosine similarity statistics (`tsne.json`) beside the input files. To use BiRNN or CodeT5, pass `--model birnn` or `--model codet5` and substitute that model name in the input path.
+The command saves cosine similarity statistics in `tsne.json` beside the input files. To use BiRNN or CodeT5, pass `--model birnn` or `--model codet5` and substitute that model name in the input path.
 
 ## RQ3: How do different trigger designs perform on different code model architectures?
 
@@ -94,3 +80,19 @@ The baseline run trains a classification head and rank-16 LoRA adapters for Qwen
 | `python run_rq.py rq4 --stage metrics` | Earlier evaluation results in `<task>/outputs/rq4/<model>/` using the [RQ1 CSV formats](#rq1-how-do-different-levels-of-triggers-affect-attack-effectiveness) | ASR and ANR by model in the terminal. |
 
 The model names are `qwen`, `jina`, and `llama`. RQ3 and RQ4 also accept `--stage train` or `--stage evaluate`. The task-specific commands support custom paths through `--input`, `--pretrained`, and `--checkpoint`. See the [defect detection guide](code_defect_detection/README.md) and the [code search guide](code_search/README.md).
+
+## Figures and visualization
+
+The plotting scripts include the values for Figures 5 and 6. Run the following from the repository root to generate both figures as PDFs and PNGs.
+
+```sh
+python -m pip install 'matplotlib>=3.7'
+python run_rq.py rq1 --stage plots
+```
+
+| Figure | Generated PDF |
+| --- | --- |
+| Figure 5 · Code defect detection | `code_defect_detection/outputs/rq1/asr_poison_ratio.pdf` |
+| Figure 6 · Code search | `code_search/outputs/rq1/anr_poison_ratio.pdf` |
+
+The RQ2 command also writes t-SNE plots (`tsne.pdf`, `tsne.png`) and point coordinates (`tsne.tsv`) beside the embedding archives.
