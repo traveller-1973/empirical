@@ -2,7 +2,7 @@
 
 The original CodeSearchNet Python corpus is available as `python.zip` in the Zenodo archive. The GraphCodeBERT dataset page provides the filtered splits and candidate codebase described in Table 2. [CodeSearchNet Python archive](https://zenodo.org/records/7857872) · [Filtered CodeSearchNet splits](https://github.com/microsoft/CodeBERT/tree/master/GraphCodeBERT/codesearch#data-preprocess)
 
-The CSN-Python splits accept JSONL records with `query` (or `nl`), `code`, and binary `label`, plus an optional candidate `id` and `query_id`. Candidates for a query share a `query_id`. The experiment text format uses five fields delimited by `<CODESPLIT>` in the order label, URL, method name, query, and code. Place the text files at `code_search/data/{train,valid,test}.txt` or pass paths explicitly.
+Prepare labeled query–code pairs from CSN-Python before running the task commands. Save the prepared splits as `code_search/data/{train,valid,test}.txt`, with five fields delimited by `<CODESPLIT>` in the order label, URL, method name, query, and code. The task commands also accept JSONL splits with `query` (or `nl`), `code`, and binary `label`, plus an optional candidate `id` and `query_id`. Candidates for a query share a `query_id`.
 
 ## Train and evaluate
 
@@ -20,7 +20,7 @@ Training defaults to 10 epochs, a learning rate of `1e-5`, and an effective batc
 python -m code_search.metrics ranks.csv
 ```
 
-The rank CSV contains `rank` and `candidate_count`. Ranks start at 1.
+Supply `ranks.csv` from an earlier evaluation with `rank` and `candidate_count` columns. Ranks start at 1. The metrics command reads this file and prints ANR.
 
 ## Visualization and analysis
 
