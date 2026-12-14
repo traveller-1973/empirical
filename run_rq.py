@@ -71,7 +71,7 @@ def run_baselines(args, task):
             stage_options = []
             if stage == "train" and model in EMBEDDING_MODELS:
                 stage_options.extend(["--gradient-accumulation", "32"])
-            if task == "search":
+            if task == "search" and (stage == "evaluate" or not args.labeled_validation):
                 positive_at = "first" if stage == "train" else "diagonal"
                 stage_options.extend(["--pool-size", "1000", "--positive-at", positive_at])
             print(f"{task} {variant} {stage}", flush=True)
@@ -102,6 +102,10 @@ def main():
             "--stage", choices=("baseline", "train", "evaluate", "metrics"), default="baseline",
         )
         command.add_argument("--model", choices=models)
+        command.add_argument(
+            "--labeled-validation", action="store_true",
+            help="Use the labels in the code search validation file.",
+        )
         command.set_defaults(run=run_baselines, models=models)
 
     args = parser.parse_args()
